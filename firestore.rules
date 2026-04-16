@@ -1,0 +1,162 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: leads
+// Document ID: {leadId}
+// Fields:
+//   - name: string (required)
+//   - email: string (optional, email format)
+//   - phone: string (optional)
+//   - company: string (optional)
+//   - status: string (required, enum: new, contacted, follow-up, converted, lost)
+//   - value: number (optional)
+//   - lastContacted: string (optional, ISO 8601)
+//   - nextFollowUp: string (optional, ISO 8601)
+//   - notes: list (optional, strings)
+//   - ownerId: string (required, immutable)
+//
+// Collection: tasks
+// Document ID: {taskId}
+// Fields:
+//   - title: string (required)
+//   - dueDate: string (required, ISO 8601)
+//   - completed: bool (required)
+//   - priority: string (required, enum: low, medium, high)
+//   - leadId: string (optional)
+//   - ownerId: string (required, immutable)
+//
+// Collection: payments
+// Document ID: {paymentId}
+// Fields:
+//   - leadId: string (required)
+//   - amount: number (required, positive)
+//   - date: string (required, ISO 8601)
+//   - status: string (required, enum: pending, completed, failed)
+//   - invoiceNumber: string (optional)
+//   - ownerId: string (required, immutable)
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(ownerId) {
+      return isAuthenticated() && request.auth.uid == ownerId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.ownerId;
+    }
+
+    function ownerIdUnchanged() {
+      return !('ownerId' in request.resource.data) || 
+             request.resource.data.ownerId == request.auth.uid;
+    }
+
+    function ownerIdNotModified() {
+      return !('ownerId' in request.resource.data) || 
+             request.resource.data.ownerId == resource.data.ownerId;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidLead(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             (!('email' in data) || isValidEmail(data.email)) &&
+             (!('status' in data) || data.status in ['new', 'contacted', 'follow-up', 'converted', 'lost']) &&
+             (!('value' in data) || data.value is number) &&
+             (!('notes' in data) || data.notes is list);
+    }
+
+    function isValidTask(data) {
+      return data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.completed is bool &&
+             data.priority in ['low', 'medium', 'high'] &&
+             isValidDateString(data.dueDate);
+    }
+
+    function isValidPayment(data) {
+      return data.leadId is string &&
+             data.amount is number && data.amount >= 0 &&
+             data.status in ['pending', 'completed', 'failed'] &&
+             isValidDateString(data.date);
+    }
+
+    function isValidMeeting(data) {
+      return data.leadId is string &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             isValidDateString(data.date);
+    }
+
+    function isValidQuotation(data) {
+      return data.leadId is string &&
+             data.amount is number && data.amount >= 0 &&
+             data.status in ['draft', 'sent', 'accepted', 'rejected'] &&
+             isValidDateString(data.date);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /leads/{leadId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidLead(request.resource.data) && isOwner(request.resource.data.ownerId);
+      allow update: if isDocOwner() && isValidLead(request.resource.data) && ownerIdNotModified();
+      allow delete: if isDocOwner();
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidTask(request.resource.data) && isOwner(request.resource.data.ownerId);
+      allow update: if isDocOwner() && isValidTask(request.resource.data) && ownerIdNotModified();
+      allow delete: if isDocOwner();
+    }
+
+    match /meetings/{meetingId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidMeeting(request.resource.data) && isOwner(request.resource.data.ownerId);
+      allow update: if isDocOwner() && isValidMeeting(request.resource.data) && ownerIdNotModified();
+      allow delete: if isDocOwner();
+    }
+
+    match /payments/{paymentId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidPayment(request.resource.data) && isOwner(request.resource.data.ownerId);
+      allow update: if isDocOwner() && isValidPayment(request.resource.data) && ownerIdNotModified();
+      allow delete: if isDocOwner();
+    }
+
+    match /quotations/{quotationId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidQuotation(request.resource.data) && isOwner(request.resource.data.ownerId);
+      allow update: if isDocOwner() && isValidQuotation(request.resource.data) && ownerIdNotModified();
+      allow delete: if isDocOwner();
+    }
+    
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

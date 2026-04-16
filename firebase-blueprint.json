@@ -1,0 +1,108 @@
+{
+  "entities": {
+    "Lead": {
+      "title": "Lead",
+      "description": "Customer record and lead tracking information",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "company": { "type": "string" },
+        "service": { "type": "string" },
+        "status": { 
+          "type": "string", 
+          "enum": ["new", "contacted", "follow-up", "converted", "lost"] 
+        },
+        "value": { "type": "number" },
+        "lastContacted": { "type": "string", "format": "date-time" },
+        "nextFollowUp": { "type": "string", "format": "date-time" },
+        "notes": { "type": "array", "items": { "type": "string" } },
+        "ownerId": { "type": "string" }
+      },
+      "required": ["name", "status", "ownerId"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Task management for leads",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "dueDate": { "type": "string", "format": "date-time" },
+        "completed": { "type": "boolean" },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "leadId": { "type": "string" },
+        "ownerId": { "type": "string" }
+      },
+      "required": ["title", "dueDate", "completed", "ownerId"]
+    },
+    "Meeting": {
+      "title": "Meeting",
+      "description": "Meeting records for leads",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "leadId": { "type": "string" },
+        "title": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string" },
+        "ownerId": { "type": "string" }
+      },
+      "required": ["leadId", "title", "date", "ownerId"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Payment tracking for converted leads",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "leadId": { "type": "string" },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["pending", "completed", "failed"] },
+        "invoiceNumber": { "type": "string" },
+        "ownerId": { "type": "string" }
+      },
+      "required": ["leadId", "amount", "status", "ownerId"]
+    },
+    "Quotation": {
+      "title": "Quotation",
+      "description": "Quotation records for leads",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "leadId": { "type": "string" },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["draft", "sent", "accepted", "rejected"] },
+        "items": { "type": "string" },
+        "ownerId": { "type": "string" }
+      },
+      "required": ["leadId", "amount", "status", "ownerId"]
+    }
+  },
+  "firestore": {
+    "/leads/{leadId}": {
+      "schema": "Lead",
+      "description": "Collection of leads"
+    },
+    "/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "Collection of tasks"
+    },
+    "/meetings/{meetingId}": {
+      "schema": "Meeting",
+      "description": "Collection of meetings"
+    },
+    "/payments/{paymentId}": {
+      "schema": "Payment",
+      "description": "Collection of payments"
+    },
+    "/quotations/{quotationId}": {
+      "schema": "Quotation",
+      "description": "Collection of quotations"
+    }
+  }
+}
